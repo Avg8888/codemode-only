@@ -2,7 +2,7 @@
 
 **What it is.** Four agent modes, "codemode-only · Opus", "· Fable", "· Astra" and "· Sol", one per model, that declare only code mode and the tools a script can't reach. Every other Amp tool is a deferred `ws_*` wrapper that scripts call from `code_exec`, so a thread starts small and one script can batch, chain and filter many tool calls. It emulates Pi's code mode `only` setting on Amp's own code mode.
 
-**About this copy.** This is a public, read-only copy of the plugin as it runs in its author's Amp account, shared so the Amp team can see how it works. It is published from a private repository, so the paths and scripts below that mention `plugins/amp/`, `global-skills/` or `scripts/` refer to that repository. `skills.json` here holds two example skills instead of the author's own list.
+**About this copy.** This is a public, read-only copy of the plugin as it runs in its author's Amp account, shared so the Amp team can see how it works. It is published from a private repository, so the paths and scripts below that mention `plugins/amp/`, `global-skills/` or `scripts/` refer to that repository. `skills.json` here holds two example skills instead of the author's own list. [PRD.md](PRD.md) and [TDD.md](TDD.md) are snapshots of the living product and technical design that the code's "PRD Dn" and "TDD Dn" comments refer to. To refresh this copy, copy the plugin folder over it without deleting `PRD.md` and `TDD.md`, and redo the same removals in the README and both documents.
 
 **Why it exists.** A default Amp thread declares every tool, so it carries about 55k tokens on Opus (54,616 measured on 2026-12-13) before the first message, and the model makes one tool call per step. Amp has no `only` setting, so this plugin builds one.
 
