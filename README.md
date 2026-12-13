@@ -4,7 +4,7 @@
 
 **About this copy.** This is a public, read-only copy of the plugin as it runs in its author's Amp account, shared so the Amp team can see how it works. It is published from a private repository, so the paths and scripts below that mention `plugins/amp/`, `global-skills/` or `scripts/` refer to that repository. `skills.json` here holds two example skills instead of the author's own list.
 
-**Why it exists.** A default Amp thread declares every tool, so it carries about 38k tokens before the first message, and the model makes one tool call per step. Amp has no `only` setting, so this plugin builds one.
+**Why it exists.** A default Amp thread declares every tool, so it carries about 55k tokens on Opus (measured 2026-12-13) before the first message, and the model makes one tool call per step. Amp has no `only` setting, so this plugin builds one.
 
 ## How it works
 
