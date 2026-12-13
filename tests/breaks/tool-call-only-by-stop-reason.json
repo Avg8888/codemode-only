@@ -1,0 +1,11 @@
+{
+  "why": "A reply calls a tool only when its stopReason says so, which live messages() reads leave out.",
+  "file": "index.ts",
+  "find": "message.stopReason === 'tool_use' || message.content.some((block) => block.type === 'tool_use')",
+  "replace": "message.stopReason === 'tool_use'",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "completion: a continued turn returns NEW once"
+  ],
+  "symptom": "answer-before-turn-ended"
+}

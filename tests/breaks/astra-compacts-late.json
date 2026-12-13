@@ -1,0 +1,10 @@
+{
+  "why": "Astra compacts at Claude's 400,000 instead of Amp's 272,000 GPT input cap.",
+  "file": "index.ts",
+  "find": "model: 'openai/gpt-6.3-astra', compactAt: 272_000",
+  "replace": "model: 'openai/gpt-6.3-astra', compactAt: 400_000",
+  "tests": "unit.test.ts",
+  "fails": [
+    "modes: one per model"
+  ]
+}

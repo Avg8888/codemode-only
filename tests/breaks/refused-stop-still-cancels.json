@@ -1,0 +1,11 @@
+{
+  "why": "ws_agent_stop cancels the thread before checking whose helper it is, so a refused stop still stops it.",
+  "file": "index.ts",
+  "find": "const helper = ownHelper(String(input.thread ?? '').trim(), ctx)\n\t\t\t\tawait helper.cancel()",
+  "replace": "await amp.threads.get(String(input.thread ?? '').trim() as ThreadID).cancel()\n\t\t\t\tconst helper = ownHelper(String(input.thread ?? '').trim(), ctx)",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "ownership: B cannot wait for, continue or stop A's helper"
+  ],
+  "symptom": "refused-call-changed-helper"
+}

@@ -1,0 +1,950 @@
+{
+  "description": "Saved Amp tool definitions for the codemode-only wrappers. refresh-native-schemas rewrites the entries it has a source for.",
+  "ampVersion": "0.0.1797105643-g70ef0f",
+  "tools": {
+    "Read": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "Read a file or list a directory from the file system. If the path is a directory, it returns a line-numbered list of entries. If the file or directory doesn't exist, an error is returned.\n\n- The path parameter MUST be an absolute path.\n- By default, this tool returns the first 500 lines. To read more, call it multiple times with different read_ranges.\n- Use the Grep tool to find specific content in large files or files with long lines.\n- If you are unsure of the correct file path, use the glob tool to look up filenames by glob pattern.\n- The contents are returned with each line prefixed by its line number. For example, if a file has contents \"abc\\\n\", you will receive \"1: abc\\\n\". For directories, entries are returned one per line (without line numbers) with a trailing \"/\" for subdirectories.\n- This tool can read images (such as PNG, JPEG, and GIF files) and present them to the model visually.\n- When possible, call this tool in parallel for all files you will want to read.\n      - Avoid tiny repeated slices (e.g., 50\\u2011line chunks). If you need more context from the same file, read a larger range or the full default window instead.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "description": "The absolute path to the file or directory (MUST be absolute, not relative).",
+            "type": "string"
+          },
+          "read_range": {
+            "description": "An array of two integers specifying the start and end line numbers to view. Line numbers are 1-indexed. If not provided, defaults to [1, 1000]. Examples: [500, 700], [700, 1400]",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      }
+    },
+    "app_store_connect": {
+      "source": "tool_describe(amp.app_store_connect)",
+      "description": "Manages the user's apps, TestFlight, and App Store releases in App Store Connect, with the team API key they connected in Amp settings. \"status\" reports the team, the apps the key can see, and whether it has provisioning access (without it Xcode cannot create signing certificates; ask the user for an Admin key); start there.\n\nBuilds: \"list_builds\", \"get_build\", \"find_build\" (by build number, such as the one just uploaded), and \"next_build_number\" (also counts the last 24 hours of uploads). TestFlight: \"list_groups\", \"create_group\" (internal groups reach the team's App Store Connect users without review; external groups reach anyone but need Beta App Review), \"add_testers\", \"add_build_to_groups\", \"set_encryption_compliance\" (a build shows Missing Compliance until answered), \"set_what_to_test\", \"submit_for_beta_review\", and \"install_link\", which shows the user an install card in the thread with a QR code that opens the app in TestFlight on their phone, and reports what still blocks installing. Feedback: \"list_feedback\" returns testers' comments, devices, and screenshot URLs (view them to see the problem), newest first; \"get_crash_log\" reads a crash submission's log. App Store: \"list_versions\", \"create_version\", \"update_version\" (attach a build, set release notes and other text), and \"submit_for_app_review\". \"register_bundle_id\" registers an app identifier. Apple does not let API keys create app records: after registering the bundle ID, ask the user to add the app at https://appstoreconnect.apple.com/apps (New App), which works from a phone, then call \"status\" for its ID.\n\nTo build and upload: mac_sidecar \"start\", then \"signing\" unless start already installed it (installs this key; mac_shell then has $ASC_KEY_ID, $ASC_ISSUER_ID, $ASC_KEY_PATH, and $APPLE_TEAM_ID). In mac_shell, run `xcodebuild archive` with CURRENT_PROJECT_VERSION set to next_build_number, then `xcodebuild -exportArchive` with an export options plist of method app-store-connect, destination upload, signingStyle automatic, and teamID $APPLE_TEAM_ID. Pass -allowProvisioningUpdates -authenticationKeyPath \"$ASC_KEY_PATH\" -authenticationKeyID \"$ASC_KEY_ID\" -authenticationKeyIssuerID \"$ASC_ISSUER_ID\" to both, so Xcode creates certificates and profiles itself. Upload only when the user asked for a build. Apple allows about 20 uploads per app per day, so build for the simulator first and never upload in a loop.\n\nAfter an upload, call \"find_build\" every few minutes until processingState is VALID (5 to 30 minutes), answer export compliance if the build needs it, set What to Test, and add the build to a group the user is in. Then call \"install_link\" and tell the user to scan the QR code on its card, which stays visible in the thread, and what its blocker says if it has one. The card is the install QR code: never generate or post another QR code or image of the link.\n\nRegistering a bundle ID, adding testers (Apple emails them), and submitting for Beta App Review or App Review ask the user to approve first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "status",
+              "list_builds",
+              "get_build",
+              "find_build",
+              "next_build_number",
+              "install_link",
+              "list_groups",
+              "create_group",
+              "add_testers",
+              "add_build_to_groups",
+              "set_encryption_compliance",
+              "set_what_to_test",
+              "submit_for_beta_review",
+              "list_feedback",
+              "get_crash_log",
+              "list_versions",
+              "create_version",
+              "update_version",
+              "submit_for_app_review",
+              "register_bundle_id"
+            ]
+          },
+          "appID": {
+            "type": "string",
+            "description": "App Store Connect app ID from \"status\", such as \"6448123456\"."
+          },
+          "buildID": {
+            "type": "string",
+            "description": "Build ID from \"list_builds\" or \"find_build\". list_feedback: only feedback on this build. update_version: the build to release."
+          },
+          "buildNumber": {
+            "type": "string",
+            "description": "find_build only. The build number (CFBundleVersion), such as \"274\"."
+          },
+          "versionID": {
+            "type": "string",
+            "description": "App Store version ID from \"list_versions\" or \"create_version\"."
+          },
+          "versionString": {
+            "type": "string",
+            "description": "create_version only. The version number (CFBundleShortVersionString), such as \"1.2\"."
+          },
+          "submissionID": {
+            "type": "string",
+            "description": "get_crash_log only. A crash feedback ID from \"list_feedback\"."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "screenshot",
+              "crash"
+            ],
+            "description": "list_feedback only. One kind of feedback; default both."
+          },
+          "whatToTest": {
+            "type": "string",
+            "description": "set_what_to_test only. What testers should try in this build, up to 4000 characters."
+          },
+          "locale": {
+            "type": "string",
+            "description": "set_what_to_test and update_version. The locale to edit, such as \"en-US\" (the default)."
+          },
+          "whatsNew": {
+            "type": "string",
+            "description": "update_version only. Release notes for the App Store. Apple rejects them on an app's first version."
+          },
+          "description": {
+            "type": "string",
+            "description": "update_version only. The App Store description."
+          },
+          "keywords": {
+            "type": "string",
+            "description": "update_version only. Comma-separated search keywords, up to 100 characters."
+          },
+          "promotionalText": {
+            "type": "string",
+            "description": "update_version only. Promotional text, up to 170 characters."
+          },
+          "groupID": {
+            "type": "string",
+            "description": "add_testers only. Group ID from \"list_groups\"."
+          },
+          "groupIDs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "add_build_to_groups only. Group IDs from \"list_groups\"."
+          },
+          "name": {
+            "type": "string",
+            "description": "create_group: the group name. register_bundle_id: a description of the app."
+          },
+          "internal": {
+            "type": "boolean",
+            "description": "create_group only. true for an internal group."
+          },
+          "testers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email"
+              ]
+            },
+            "description": "add_testers only. People to add, at most 50."
+          },
+          "usesNonExemptEncryption": {
+            "type": "boolean",
+            "description": "set_encryption_compliance only. false when the app uses no encryption beyond HTTPS and the OS."
+          },
+          "identifier": {
+            "type": "string",
+            "description": "register_bundle_id only. The bundle ID, such as \"com.example.app\"."
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "IOS",
+              "MAC_OS",
+              "UNIVERSAL",
+              "TV_OS",
+              "VISION_OS"
+            ],
+            "description": "register_bundle_id: IOS, MAC_OS, or UNIVERSAL. create_version: IOS, MAC_OS, TV_OS, or VISION_OS. Default: IOS."
+          },
+          "limit": {
+            "type": "number",
+            "description": "list_builds and list_feedback. 1 to 50, default 10."
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      }
+    },
+    "app_store_connect_subscriptions": {
+      "source": "tool_describe(amp.app_store_connect_subscriptions)",
+      "description": "Subscribe this thread to App Store Connect events for one app, using its connected personal or workspace key. Operations: list, create, delete. Events send this thread feedback IDs or typed resource IDs and state changes, so it can read details with app_store_connect. Creation asks the owner to approve the event types and instructions and may register one shared Apple webhook per key and app. Deleting a subscription stops this thread; Amp removes the shared webhook once no subscription uses it. Events may arrive late or out of order and do not grant permission for uploads or releases.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "list",
+              "create",
+              "delete"
+            ]
+          },
+          "appID": {
+            "type": "string",
+            "description": "Create only. Numeric App Store Connect app ID from status."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BETA_FEEDBACK_SCREENSHOT_SUBMISSION_CREATED",
+                "BETA_FEEDBACK_CRASH_SUBMISSION_CREATED",
+                "BUILD_UPLOAD_STATE_UPDATED",
+                "BUILD_BETA_DETAIL_EXTERNAL_BUILD_STATE_UPDATED",
+                "APP_STORE_VERSION_APP_VERSION_STATE_UPDATED"
+              ]
+            }
+          },
+          "title": {
+            "type": "string",
+            "description": "Create only. Short subscription title."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Create only. What this thread does when a matching event arrives."
+          },
+          "subscriptionID": {
+            "type": "string",
+            "description": "Delete only. UUID returned by list or create."
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      }
+    },
+    "artifact": {
+      "source": "tool_describe(amp.artifact)",
+      "description": "An artifact is a page attached to this thread that people open beside the thread, read, comment on, edit, and share by link. It holds a result people come back to: a plan or proposal to approve, findings, notes, a checklist, or a picture such as a chart, diagram, dashboard, or UI mockup. People read artifacts in a minute or two, often on a phone, and return to them later; a Space shows people its artifacts instead of its threads. So make one only when someone will come back to it. Answer questions, short findings, and drafts in your reply, and keep working notes, run logs, screenshots, and data exports local under `.amp/in`. To structure it, open with the point in one or two plain sentences, such as the answer, the recommendation, or the decision you need, next to the picture when one shows the result best. Follow with a nut graf: one short paragraph that says why this matters now and what the rest covers. Then give the evidence in the order the reader needs it, under headings that state a finding, such as \"Retries double the load\", not \"Analysis\". End with the decision or next step, if there is one. Leave out how the work went. Write it in the style your instructions set, pitched at its reader. Someone who is not an engineer gets no code, file paths, or engineering terms, a picture only of what they see or do, and about one screen; an engineer rarely reads more than two. Leave the rest out or link it. Use a table to compare things on the same attributes, and show what is faster to see than to read as a picture. An artifact always shows the current state: when something changes, rewrite the part it changes, and never add a correction or an update note about the artifact itself. Only a log or meeting notes add dated entries, because the entries are their content. Keep one artifact per subject: list the artifacts first and extend the one that fits. Title it like a name, in two to four words, such as \"Checkout timeout investigation\". When you publish one, your reply gives its main point and what you need from the reader in one to three lines, and links it. Choose the kind when you create it. document: prose people read, edit, and comment on; you write Markdown and the tool converts it. visual: one self-contained HTML page, such as a chart, diagram, dashboard, mockup, or calculator; its content is the whole page and nothing else. When you have the `creating-artifacts` skill, load it before you write one; it covers which kind fits and how to make it good. Put visual artifacts in the \"visuals\" folder. Embed one in your reply or in a document with image syntax, such as ![Weekly signups](URL); a plain link shows a chip instead. To put an image from your machine in a document, use its file:// URL, such as ![Login page](file:///home/user/project/.amp/in/artifacts/login.png); Amp uploads it once, so save a changed image under a new name. file: keeps a file uploaded to this thread, given by attachment_url, with the thread's artifacts. Create one only when the user asks or the file is part of what people come back to, such as a spec they shared; read returns its url. Markdown syntax: GitHub-flavored Markdown plus: \"- [ ]\"/\"- [x]\" checklists; \"@[Name](user:USER_ID)\" people mentions; \"@[Amp](agent)\" agent mention; \"{{date:YYYY-MM-DD}}\" date chips; \"{{time:ISO_INSTANT}}\" time chips; \"{{dropdown:Todo|*Doing:blue|Done:green}}\" dropdown chips (\"*\" marks the selection; colors: gray, blue, green, yellow, red, purple); \"{{toggle:key|Label}}\" a button each reader uses to show or hide the date, time, and dropdown chips tagged with its key, as in \"{{time#key:ISO_INSTANT}}\". Portal links and embeds (\"amp-portal\" titles), diff excerpt fences (\"{ .diff file=... }\"), and galleries (a \":::gallery side-by-side|grid|carousel\" line, image lines labeled by their alt text, and a \":::\" line) render as in the transcript. Give sections of one subject headings within one artifact. Use a folder only to group several artifacts that people share or delete separately, one level deep unless the user asks for more. read returns at most 500 lines, with an outline of the headings when it returns part of a document; start_line and end_line read other parts. Each publish replaces the artifact at the same URL; earlier revisions are not kept. People may edit while you work, so read before updating and pass the revision you read as base_revision. When someone saved a newer revision, edits that still match it are applied; any other publish is refused and returns the current content to merge into. Set force only when the user asks to overwrite their changes. For small changes, pass edits instead of the whole content. Comments sit on the text they quote and are not part of the content; read lists them. Rewording or deleting quoted text removes its comments. When the user asks you to address a comment, make the change and reply to the comment saying what changed. Resolve a comment, which deletes it, only when someone asks. read, copy, and publish also take another thread's artifact by URL or ID: read or copy it when the user could open it, and update it when they could edit it. copy makes a new artifact here without comments. An update to another thread's artifact needs base_revision and takes no force; afterwards, tell that thread with send_thread_message which artifact and section you changed and why, in a message you already send if there is one. list returns this thread's artifacts. People see a thread's artifacts, and a Space's, as a table; properties are its columns, such as Status, Owner, or Topics. Set properties when the user asks to tag or track artifacts, or when other artifacts already have properties that fit, and reuse their exact names and values. Access is who can open the link: thread (the default; follows the thread's sharing), workspace, or public (anyone with the link). When you say who can see an artifact, repeat its who_can_open. Change access with share only when the user asks; they approve every change that widens it. Delete only when the user asks; they confirm every delete.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "publish",
+              "read",
+              "list",
+              "copy",
+              "share",
+              "delete"
+            ],
+            "description": "publish creates an artifact (no artifact_id) or updates one; read returns its kind, content, and revision; list returns this thread's artifacts with their folders and properties; copy creates an artifact in this thread from an existing one, with its properties; share sets its access; delete permanently deletes one."
+          },
+          "artifact_id": {
+            "type": "string",
+            "description": "The artifact to read, update, copy, share, or delete: its ID or its URL, such as https://ampcode.com/artifacts/meetings/weekly-sync-2f6c0b9e-1d3a-4c55-9f0e-6a1b2c3d4e5f."
+          },
+          "title": {
+            "type": "string",
+            "description": "Artifact title. Required when creating; omit to keep the title on update or copy."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "document",
+              "visual",
+              "file"
+            ],
+            "description": "document for a rich document written as Markdown, visual for one self-contained HTML page, file to store an uploaded file given by attachment_url. Creating without kind makes a document. On update, omit to keep the kind; pass document or visual with content to replace a document or visual with the other."
+          },
+          "attachment_url": {
+            "type": "string",
+            "description": "For kind file: the URL of a file uploaded to this thread, such as an attachment in a user message. The artifact stores this URL; the file is not copied. The title defaults to the file name."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Folder that groups the artifact with related ones, such as \"meetings\"; \"\" is the top level. On create or copy, omit for the top level; on update, pass it to move the artifact. Slashes nest folders, such as \"meetings/weekly\"."
+          },
+          "content": {
+            "type": "string",
+            "description": "The full artifact, replacing the current content: Markdown for a document, the whole HTML page for a visual."
+          },
+          "content_path": {
+            "type": "string",
+            "description": "A file that holds the full artifact, published as content. Use instead of content when the page or Markdown is already in a file, such as one a script wrote, so you do not write it out again. The tool reads it from the machine connected to this thread, where your shell commands run, so it takes a local path, not a URL: an absolute path such as /tmp/view.html, or a path relative to the workspace root."
+          },
+          "start_line": {
+            "type": "number",
+            "description": "For read: the first line to return, counting from 1."
+          },
+          "end_line": {
+            "type": "number",
+            "description": "For read: the last line to return, inclusive. Defaults to 500 lines after start_line."
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "old_str": {
+                  "type": "string"
+                },
+                "new_str": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "old_str",
+                "new_str"
+              ]
+            },
+            "description": "Exact old_str/new_str replacements applied to the current content (Markdown or HTML), all or none. Each old_str must match exactly once. Use instead of content for small changes.",
+            "$comment": "at most 64 items"
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "resolve": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Comment changes, applied in order after content or edits. Add a comment with quote and text, where quote is text exactly as readers see it, without Markdown syntax, that appears once within one paragraph, list item, heading, or table cell. Reply with comment_id and text. Resolve, which removes the comment, its replies, and its highlight, with comment_id and resolve true.",
+            "$comment": "at most 32 items"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "For publish: properties to set on the artifact, merged into the ones it has, such as {\"Status\": \"Draft\", \"Priority\": 2, \"Reviewed\": false, \"Topics\": [\"billing\", \"ios\"]}. A value is text, a number, true or false, or a list of tags; null removes that property. A publish with only artifact_id and properties changes the properties without a new revision and needs no base_revision."
+          },
+          "base_revision": {
+            "type": "number",
+            "description": "The revision you last read; required for every update except one that only sets properties."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Overwrite even when someone saved a newer revision, discarding their changes from the current content. Only when the user explicitly asks."
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "thread",
+              "workspace",
+              "public"
+            ],
+            "description": "For share: who can open the artifact's link."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    "create_file": {
+      "source": "amp tools show --json",
+      "description": "Create a new file in the workspace, or replace a small existing one.\n\nWrite a long file in parts: its structure and first part with this tool, then the rest with `edit_file`, one part per call. One very long call can take minutes to generate, nothing is written to disk until it ends, and a timeout or error loses all of it.\n\nTo change an **existing file**, use `edit_file`, even for extensive changes. Replace an existing file with this tool only when you are replacing nearly all of its content AND the file is small (under ~250 lines).\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The absolute path of the file to be created (must be absolute, not relative). If the file exists, it will be overwritten. ALWAYS generate this argument first."
+          },
+          "content": {
+            "type": "string",
+            "description": "The content for the file."
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      }
+    },
+    "create_thread": {
+      "source": "tool_describe(amp.create_thread)",
+      "description": "Create a new Amp thread and send its first prompt. Use it only when the work needs its own thread: an independently owned task, a different execution environment, or an explicit user request. When this thread has a workspace, keep the current task's implementation, fixes, and verification here; use a subagent tool for bounded help. Threads run in an orb by default. Use a live runner only when the task depends on that runner's local state. Preserve the user's request. Unless the user said how to deliver the work, leave delivery out of the prompt: no instructions to push, open a pull request, merge, or hold off merging, and no request to report a pull request or branch. Threads may have different workspaces and Git checkouts. Messages do not transfer files or commits. Name the repository, distinguish the source thread's local `main` from `origin/main`, and use file-transfer tools for unpushed work. Returns immediately. Choose one completion path: ask the new thread to reply, or use wait_for_threads. Do not use both. Never create a new thread only to access a runner and checkout that the current thread is already using.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "image_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional exact attached_image path values of images from the current conversation to forward to the new thread."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional labels explicitly specified by the user. Omit this field unless the user requested labels; never invent or infer them from the task or context. Each label must be alphanumeric with hyphens and start with an alphanumeric character; labels are lowercased. Maximum 20 labels."
+          },
+          "multiplayer_ttl_seconds": {
+            "type": "number",
+            "description": "Optional multiplayer duration in whole seconds, from 5 minutes through 7 days. Only valid for orb threads and shared runner threads in a workspace. Set this when the user asks for multiplayer, asks to tag or mention a workspace member in the new thread, or invocation-specific instructions direct it. Omit otherwise.",
+            "$comment": "300 to 604800"
+          },
+          "orb_size": {
+            "type": "string",
+            "description": "Orb size override for orb threads. Usually omit this field so the project default, or for no-project threads the user's personal project default, is used. Set it only for resource-intensive work the user explicitly requested, or during project setup when the user explicitly asks to find the right orb type. Only Amp's built-in orbs (orb_provider builtin) offer a1.tiny, a1.small, a1.medium, a1.large, a1.xxlarge, a1.3xlarge. A self-hosted orb provider offers only the orb types its admin configured, which manage_amp orb_providers list returns. Not valid for runner threads."
+          },
+          "orb_provider": {
+            "type": "string",
+            "description": "Orb provider for orb threads: builtin for Amp's built-in orbs, or the name or config ID of a self-hosted orb provider, such as gpu-cluster. manage_amp orb_providers list (scope personal or workspace) returns the user's providers. Omit it to use the workspace's default provider. Set it only when the user asks for a specific orb provider. Not valid for runner threads."
+          },
+          "orb_sandbox": {
+            "type": "string",
+            "description": "Sandbox profile for an orb thread, which limits the networks the orb reaches, the secrets it gets, and the server-side tools its agent keeps. Set it only when the user asks for a sandbox or names a sandbox profile. Pass the exact profile name the user gave: `isolated` (reaches only the Amp server), `internet` (reaches the internet), or the name of a profile from Settings. Names match exactly, ignoring case; an unknown name or one that several profiles share fails with the profiles to choose from, so ask the user which they meant instead of picking another. The result names the profile used. Not valid for runner threads. A thread that itself runs in a sandbox can only create orb threads in its own sandbox profile and project, as the same user."
+          },
+          "skip_setup": {
+            "type": "boolean",
+            "description": "Orb-only diagnostic option. Starts from the base template, skips .agents/setup, and does not publish a project snapshot."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "The initial prompt. Write it the way the user would: short and plain, with only what the new thread cannot find itself, such as the goal, the user's requirements, and key findings or references. The new thread is a capable agent with the same guidance; trust it to plan, verify, and report, and do not add step lists, checklists, or report templates. Tell it to do the work itself and not create another thread unless the user explicitly requested nested delegation. Do not add restrictions the user did not state, such as forbidding file or Git changes."
+          },
+          "title": {
+            "type": "string",
+            "description": "Optional concise title for the new thread. Omit to let the new thread generate a title from its conversation."
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "delegation",
+              "environment-access",
+              "independent-review",
+              "other",
+              "parallel-work"
+            ],
+            "description": "Why this must be a separate thread. Use delegation for a separately owned task, parallel-work for concurrent work, independent-review for a separate review, and environment-access only when the current thread cannot access the required machine or checkout. Never use environment-access when the current thread is already on that runner and checkout."
+          },
+          "model": {
+            "type": "string",
+            "description": "Model for the new thread: a provider/model ID, or a plugin, custom, or external agent mode. Set it only when the user, an applicable skill, or a guidance file names a model or mode; otherwise omit it, and the new thread runs on the model the user chose to start new threads on, anthropic/claude-opus-5-5 (Claude Opus 5.5). Do not pick a model because it seems suited to the task. The user's top models, which they and their workspace chose: anthropic/claude-opus-5-5 (Claude Opus 5.5: Runs long tasks without babysitting and writes the simplest code that works, with the best front-end taste.), anthropic/claude-fable-5-2 (Claude Fable 5.2: Best when the path is unclear, such as architecture, root-cause hunts, and planning, but slow and costly, and it fixes only what you ask unless told it owns the code.), openai/gpt-6.3-astra (GPT-6.3 Astra: OpenAI's new flagship model for complex, long-horizon work.), openai/gpt-6.2-sol (GPT-6.2 Sol: Fast and low-cost for scoped fixes with clear instructions, but it quits at the first roadblock and nitpicks endlessly as a reviewer.), openai/gpt-6-luna (GPT-6 Luna: Very cheap for bounded edits and simple web pages, best at max effort, but slow, and accuracy drops once a task spans several steps.). Other models: google-vertex/gemini-4-neon (Gemini 4 Neon: Close to Opus 5.5 on most coding work at a lower price, and strong at planning and debugging; check its claims, since it overstates what it finds.), openai/gpt-6.1-sol (GPT-6.1 Sol: Strong at code review and tracking down hard bugs, but slow and wordy when writing code, so many use it to check another model's work.), openai/gpt-6.2-astra (GPT-6.2 Astra: Finds subtle bugs in code review and audits, but can stop long builds early and call them done, so keep tasks scoped and check the result.), openai/gpt-6-astra (GPT-6 Astra: Digs deepest on hard bugs, code review, and performance, but over-builds and stops early unless the task is scoped tightly.), anthropic/claude-fable-5-1 (Claude Fable 5.1: A strong planner and reviewer that holds a plan through long tool-heavy runs, but slow and token-hungry.), anthropic/claude-opus-5 (Claude Opus 5: Strong at front-end work, finding bugs, and code review, but it does more than asked, so a small fix can turn into a big refactor.), anthropic/claude-sonnet-5-5 (Claude Sonnet 5.5: Handles everyday features, bug fixes, and tests at about twice Opus's speed for less money, as long as the task is clearly described.), anthropic/claude-sonnet-5 (Claude Sonnet 5: Carries out everyday coding tasks end to end at less than Opus's cost.), anthropic/claude-haiku-5-5 (Claude Haiku 5.5: Very fast and cheap, and reliable for codebase search, subagent work, and small well-defined fixes, but it falls behind Sonnet on long multi-step tasks.), openai/gpt-6.1-terra (GPT-6.1 Terra: Fast and low-cost for scoped implementation, quick reviews, and browser steps, but it reasons little, so hand harder multi-file work to Sol.), openai/gpt-6-sol (GPT-6 Sol: Cheap and fast for everyday coding, but less careful than GPT-5.6 Sol, since it reads little of the project before editing.), openai/gpt-5.6-sol (GPT-5.6 Sol: Follows detailed instructions closely and stays with long tasks, but over-engineers small changes, so state the scope you want.), openai/gpt-5.6-terra (GPT-5.6 Terra: Low-cost for routine implementation and read-heavy exploration, but it drifts and leaves work unfinished unless instructions are exact.), openai/gpt-5.6-luna (GPT-5.6 Luna: Cheap and focused on short tasks like searches and mechanical edits, but slow, loose with instructions, and prone to breaking nearby code.), zhipuai/glm-5.3-flash (GLM-5.3-Flash: Cheap, token-efficient, and takes images; good at everyday coding, careful code review, and planning, but weak at 3D work.), zhipuai/glm-5.3 (GLM-5.3: Slower and pricier than GLM-5.3-Flash but better at planning, review, and the hard bugs cheaper models loop on; text only.), zhipuai/glm-5.4 (GLM-5.4: Thorough at finding flaws and strong on 3D and visual builds, with image input and a 1M-token context, but slow and token-hungry at high effort.), google-vertex/gemini-4-carbon (Gemini 4 Carbon: Writes maintainable code that fits an existing codebase and keeps going on long tasks, but slow, and it can invent APIs, so check its calls against the real code.), google-vertex/gemini-4-hydrogen (Gemini 4 Hydrogen: Fast and cheap for routine edits and tool-heavy agent loops, but first passes often need another round, so pair it with a stronger planner.), google-vertex/gemini-4-argon (Gemini 4 Argon: Reads a lot of repository context for bulk edits, but often makes false claims about code and reports unfinished work as done, so check its findings.), google-vertex/gemini-3.8-flash (Gemini 3.8 Flash: Fast and cheap per token for small agent tasks, but it makes many redundant tool calls, so it is not always cheap per task.), xai/grok-4.7 (Grok 4.7: Steady at implementing planned work and checking diffs against standards, but slow and token-hungry at high effort, and its reviews can miss issues.), xai/grok-4.6 (Grok 4.6: Quick and does what it is told on low- to medium-complexity features, best with a plan from a stronger model, but runs can get stuck repeating failed tool calls.), xai/grok-4.5 (Grok 4.5: Fast, cheap, and light on tokens for everyday coding, but its output can be lazy and drift from detailed instructions.), meta/muse-spark-1.3 (Muse Spark 1.3: Fast and cheap, and does well as the coder under a planner on well-specified tasks, but can get stuck repeating the same tool call.), meta/muse-wonder-1.0 (Muse Wonder: Answers code questions quickly and makes up fewer facts than most, but its bug fixes are sloppy and token-heavy, so review its edits.), moonshotai/kimi-k3 (Kimi K3: Strong UI and front-end instincts, but it reads a lot and overthinks before editing, so give it a tight scope outside front-end work.), moonshotai/kimi-k3.1-pro (Kimi K3.1 Pro: Good at 3D and visual builds with a 1M-token context, but slow and token-heavy on everyday coding.), alibaba/qwen3.8-max (Qwen3.8 Max: Builds working front-ends and scoped features from a clear brief, but can lose track in long multi-step runs, so split big jobs into phases.), deepseek/deepseek-v4.1-flash (DeepSeek V4.1 Flash: A cheap, fast workhorse for scoped implementation and bug fixes, but it keeps retrying one approach on messy problems, so step in when it loops.), minimax/MiniMax-M3.1-Flash (MiniMax M3.1 Flash: Tends to finish self-contained builds over many tool calls, but answers confidently when unsure, so check its claims.), nvidia/nemotron-3-ultra-550b-a55b (Nemotron 3 Ultra: NVIDIA's largest open-weight model, built for long-running agents and large contexts.). Plugin and custom modes: codemode-only-astra (codemode-only · Astra), codemode-only-fable (codemode-only · Fable), codemode-only-opus (codemode-only · Opus), codemode-only-sol (codemode-only · Sol). Use a plugin or custom mode only when the user, an applicable skill, or a guidance file names that mode or agent. Choices in skills or guidance files count as explicit user instructions; do not ask for confirmation again. When the requested name matches several modes or models, use the newest model version and the base mode over a premium variant such as Pro, unless the user, skill, or guidance file named one. Call list_agent_modes to refresh or scope modes to another project. External agents use external-agent:<key>, such as external-agent:claude-code. They are fully integrated Amp threads, not terminal sessions: they run in orbs or runners, report agent state, and can reply with send_thread_message. Set an external agent's model and effort in features, not with a mode named after the model."
+          },
+          "agent_mode": {
+            "type": "string",
+            "description": "(deprecated) Use model instead; it takes the same values."
+          },
+          "effort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "description": "Reasoning effort for a provider/model model that supports it; list_agent_modes lists each model's efforts. Set it only when the user asks for an effort; omit it to use the model's default."
+          },
+          "executor": {
+            "type": "string",
+            "enum": [
+              "orb",
+              "runner"
+            ],
+            "description": "Where the thread executes. Defaults to orb (Amp cloud sandbox), which starts from the project's default branch and cannot see the user's machine, uncommitted changes, or local environment. When the task depends on the user's local state, use runner with a runner_id from list_runners, or ask the user; do not silently fall back to orb. An orb thread can start its own macOS Satellite, also called a Mac satellite: a cloud Mac with Xcode and iOS simulators. For work that needs macOS, such as Xcode builds, the iOS Simulator, or testing a Mac app, use orb and say in prompt that the thread should start a Mac satellite. Use a runner for it only when the user names a runner or their own Mac."
+          },
+          "runner_id": {
+            "type": "string",
+            "description": "Runner ID from list_runners. Required when executor is \"runner\"; must not be set otherwise."
+          },
+          "working_directory": {
+            "type": "string",
+            "description": "Absolute path on the runner where the thread runs. Only valid when executor is \"runner\" and only for a path listed in that runner's `directories` from list_runners; the runner refuses other paths. Omit to use the runner's own working directory."
+          },
+          "worktree": {
+            "type": "string",
+            "description": "Create a Git worktree and run the new thread in it. Runner only; requires a runner with create-worktree and any-directory capabilities. Pass a new branch name as one path segment, such as fix-login. Uses working_directory (or the runner default) as the main checkout and creates a sibling <checkout>-<name> from its current branch, fetching its configured upstream and using the newer commit when behind. Local commits are preserved; divergence or fetch failure stops creation. Without an upstream, uses current HEAD. Uncommitted changes are not copied, and the source checkout stays unchanged. An existing matching worktree is reused. Omit to use an existing directory."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Thread features for the new thread. Omit to inherit this thread's features; a list replaces them, and an empty array clears them. Amp features: fast (Faster serving for supported models, billed at a premium), plaid (Ultrafast serving for GPT-6 Astra, billed at a steep premium; implies Fast on other models), pro (GPT-5.6 Pro mode (OpenAI API only, not supported by ChatGPT subscriptions)). For external-agent:claude-code, model:<id> sets the Claude Code model and effort:<level> sets its effort (max, xhigh, high, medium, low); without them Claude Code uses its own defaults. Model IDs include claude-opus-5-5 (Claude Opus 5.5), claude-fable-5-2 (Claude Fable 5.2), claude-sonnet-5-5 (Claude Sonnet 5.5), claude-sonnet-5 (Claude Sonnet 5), claude-haiku-5-5 (Claude Haiku 5.5); other Claude Code model IDs also work. Example for Claude Code on Claude Opus 5.5 at high effort: [\"model:claude-opus-5-5\", \"effort:high\"]."
+          },
+          "project": {
+            "type": "string",
+            "description": "Defaults to the current thread's Amp project for orb threads. Set this only to use a different project: pass an Amp namespace/name project ref, repository owner/repo, github.com URL, or HTTPS URL. Exact project refs take precedence. Pass the special value \"no-project\" for an orb thread with no repository when the work is not tied to one, such as creating a personal or workspace plugin or skill. Omit for a runner thread that should use its working directory without an Amp project."
+          },
+          "top_level": {
+            "type": "boolean",
+            "description": "New threads are listed under this thread. Set true when the user asks for a top-level, independent, or non-child thread, to list it at the top level instead."
+          }
+        },
+        "required": [
+          "prompt",
+          "intent"
+        ]
+      }
+    },
+    "edit_file": {
+      "source": "amp tools show --json",
+      "description": "Make edits to a text file.\n\nReplaces `old_str` with `new_str` in the given file.\n\nReturns a git-style diff showing the changes made as formatted markdown, along with the line range ([startLine, endLine]) of the changed content.\n\nThe file specified by `path` MUST exist, and it MUST be an absolute path. If you need to create a new file, use `create_file` instead.\n\n`old_str` MUST exist in the file. Use tools like `Read` to understand the files you are editing before changing them.\n\n`old_str` and `new_str` MUST be different from each other.\n\nSet `replace_all` to true to replace all occurrences of `old_str` in the file. Else, `old_str` MUST be unique within the file or the edit will fail. Additional lines of context can be added to make the string more unique.\n\nReplace only the part of the file that changes. To change several parts, or to rewrite most of a file, make one call per part; `create_file` replaces a whole file and is only for new files and small files.\n\nTo add text to a file, use the line next to the insertion point as `old_str`, and repeat that line in `new_str` together with the new text.\n\nIf you see `[REDACTED:_____]` in your inputs and edits fail, Amp's secret redaction may have changed the text; ask the user to manually make the edit.\n",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The absolute path to the file (MUST be absolute, not relative). File must exist. ALWAYS generate this argument first."
+          },
+          "old_str": {
+            "type": "string",
+            "description": "Text to search for. Must match exactly."
+          },
+          "new_str": {
+            "type": "string",
+            "description": "Text to replace old_str with."
+          },
+          "replace_all": {
+            "description": "Set to true to replace all matches of old_str. Else, old_str must be an unique match.",
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "old_str",
+          "new_str"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "load_prompt": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "Load a named prompt into this thread and follow it. Prompts are instructions built into Amp or saved by the user in settings; Amp expands them for this thread.\n\nLoad a prompt only when the user names it explicitly, by its identifier or display name, for example \"ship it\" or \"run Release Notes\". Do not load one on your own initiative, such as to look up how to do a task the user described. A request that describes what a prompt does without naming it, such as \"merge this thread\" or \"commit, merge, and push\", is not a request for that prompt: follow the message as written. To give another thread a prompt, pass its name as the prompt argument of send_thread_message instead.\n\n# Available Prompts\n\n- **ship** (\"Ship\", built-in): Ships the thread's changes with its project's Ship settings: merge to the target branch, push a feature branch, or the custom Ship prompt. The same text as the Ship button.\n- **update-base** (\"Rebase\", built-in): Rebases the thread's work onto the latest target branch.\n- **refactor-commits** (\"Restack\", built-in): Reorganizes the thread's changes into logical, easy-to-review commits.\n- **review** (\"Review\", built-in): Asks for a code review of the thread's current changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The name of the prompt to load.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "mac_download": {
+      "source": "amp tools show --json",
+      "description": "Copies a file or directory from this thread's Mac satellite to this orb, such as a built .app, an .xcresult bundle, a simulator recording, or logs. Returns the local path.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File or directory on the Mac, such as build/Build/Products/Debug-iphonesimulator/Amp.app."
+          },
+          "local_dir": {
+            "type": "string",
+            "description": "Orb directory to copy into, relative to the repository or absolute. Default: .amp/in/artifacts/mac-sidecar."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "mac_read_file": {
+      "source": "amp tools show --json",
+      "description": "Reads a file on this thread's Mac satellite. Images (png, jpg, gif, webp), such as `xcrun simctl io booted screenshot` output, come back as images you can see; other files come back as text. Paths are relative to the mirrored repository, absolute, or start with ~/. To copy directories or binaries to this orb, use mac_download.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File on the Mac, such as /tmp/screen.png."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "mac_shell": {
+      "source": "amp tools show --json",
+      "description": "Runs a zsh command on this thread's Mac satellite (start it with mac_sidecar) and returns its exit code and combined output. First mirrors the orb worktree onto the Mac, one way: edit repository files on the orb. A mirror waits for running Mac commands to finish, so pass sync: false to run a command alongside a long one, such as reading a build log. Starts in the mirrored repository ($AMP_ORB_REPO) with Homebrew on PATH; $AMP_ORB_PORTALS lists this orb's portal origins. Redirect the output of background processes to a file (cmd >/tmp/cmd.log 2>&1 &); otherwise the call waits for them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "zsh command, such as `xcodebuild -list`."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Directory to start in, relative to the mirrored repository or absolute."
+          },
+          "sync": {
+            "type": "boolean",
+            "description": "Mirror the worktree first. Default true."
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "description": "Default 900, maximum 3600."
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    "mac_write_file": {
+      "source": "amp tools show --json",
+      "description": "Writes text to a file on this thread's Mac satellite, creating parent directories. Use it for Mac-only files outside the mirrored worktree, such as files under ~/Library. For files in the worktree, edit them on this orb instead: the next Mac command mirrors them, and a later orb edit overwrites a Mac-side change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File on the Mac, such as ~/.config/app/config.json."
+          },
+          "content": {
+            "type": "string",
+            "description": "Full file contents."
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      }
+    },
+    "painter": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "Generate or edit images from text and reference images, such as illustrations, icons, logos, and other visual assets.\n\n- When using this tool, request a single image at a time. Multiple input reference images are OK.\n- Generated images are stored in the thread and returned as Amp attachment URLs. To save one to disk (to commit it, post-process it, etc.), use `amp files get <attachment-url> -o image.png` instead of curl or another unauthenticated downloader.\n- For a transparent background, set `background: \"transparent\"`; asking in the prompt alone is not reliable. Painter returns PNGs with alpha support for both generation and editing. Describe the isolated subject and whether to keep shadows in the prompt. Use this before external background removal.\n- Choose transparency for isolated assets that will be placed over existing content, such as logos, icons, sprites, product cutouts, and overlays. Keep an opaque background for complete compositions such as UI mockups, screenshots, posters, and photos where the background is part of the design. An icon with its own designed background should stay opaque. Follow the user's requested background when specified.\n- Before delivering a transparent asset, check its alpha channel and inspect it over light and dark backgrounds for halos or leftover background. A white or checkerboard-looking image alone is not proof of transparency.\n\n## When to use this tool\n\n- Invoke this tool when the user explicitly asks to generate, create, edit, or transform an image.\n- When the user explicitly asks to use the \"painter\" tool\n\n## When NOT to use this tool\n\n- For UI ideas, mockups, alternative layouts, redesigns, and prototypes, build an interactive view instead, a self-contained HTML prototype styled from the project's own UI code, unless the user asks for an image. A view can show working states and real styling; a generated image can invent controls and drift from the product's look.\n- For analyzing existing images or media files—use the \"view_media\" tool instead\n\n## Prompting and references\n\n- Describe the required content, style, layout, and relevant dimensions or aspect ratio. Separate what must stay from what may change; leave other design choices open. Requested dimensions are not guaranteed output dimensions.\n- Identify each reference by its position in `inputImagePaths` and explain what to borrow: subject, palette, composition, or the image to edit. A style reference need not constrain the layout or content.\n- For revisions, supply the selected generated image again using its returned attachment URL or a downloaded local file. For combinations, supply the selected images and say what to take from each. Painter cannot resolve \"the previous version\" or \"combine B and C\" from conversation history.\n- Omit `inputImagePaths` when no reference is needed. Use actual available paths and exact attachment URLs, not invented paths, reconstructed URLs, or links to pages containing images. The paths below are examples.\n\n# Examples\n\nGenerate an app icon for a CLI tool\n```json\n{\"prompt\":\"1024x1024 app icon. Dark background #1a1a2e. Glowing terminal c‍ursor symbol in cyan #00d9ff. Minimal, modern style for macOS dock.\"}\n```\n\nGenerate an asset with a transparent background\n```json\n{\"prompt\":\"A cobalt-blue paper airplane icon, centered with generous padding. Crisp geometric silhouette, no text or ground shadow. Isolate the airplane on a transparent background.\",\"background\":\"transparent\"}\n```\n\nGenerate a hero image using existing brand assets as reference\n```json\n{\"prompt\":\"Hero image for documentation landing page. Match the color palette from the first image and icon style from the second. Abstract flowing code symbols. 1920x600 dimensions.\",\"inputImagePaths\":[\"/Users/alice/project/docs/assets/brand-colors.png\",\"/Users/alice/project/docs/assets/icon-style.png\"]}\n```\n\nRedact sensitive data from a terminal screenshot\n```json\n{\"prompt\":\"Blur or redact any visible API keys, tokens, passwords, or email addresses in this terminal screenshot. Keep command output readable. Preserve dimensions.\",\"inputImagePaths\":[\"/Users/alice/project/docs/screenshots/terminal-output.png\"]}\n```\n",
+      "inputSchema": {
+        "properties": {
+          "animation": {
+            "description": "Generate a looping animated GIF instead of a still PNG, such as an animated mascot, reaction, loading state, or product loop. Pass {} for the defaults. In prompt, describe the subject, the motion frame by frame, and how the last frame returns to the first; keep the character, camera, and background the same across frames. Cannot be combined with inputImagePaths or a transparent background.",
+            "properties": {
+              "frameCount": {
+                "description": "Number of frames, 2 to 16. Default 9.",
+                "maximum": 16,
+                "minimum": 2,
+                "type": "integer"
+              },
+              "frameDurationMs": {
+                "description": "Milliseconds each frame shows, 20 to 2000. Default 200.",
+                "maximum": 2000,
+                "minimum": 20,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "background": {
+            "description": "Background mode for generation or editing. Set \"transparent\" when the asset needs a transparent background, or \"opaque\" for a background without transparency. Omit or use \"auto\" to let the image model choose. Describe background colors or scenery in the prompt.",
+            "enum": [
+              "auto",
+              "opaque",
+              "transparent"
+            ],
+            "type": "string"
+          },
+          "inputImagePaths": {
+            "description": "Up to 3 reference images, in the order described in prompt. Explain what to preserve or borrow from each. For revisions, include the selected generated image; previous outputs are not automatically supplied. Use exact user attachment `sourcePath` values, available local file paths, Amp attachment URLs, temporary URLs from thread_file_url, or public HTTP(S) image URLs. Omit when no reference is needed.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "prompt": {
+            "description": "Tell Painter what image to create and what it is for. It receives your prompt and supplied images, not the surrounding conversation. Explain how to use each reference. For edits, say what to keep and what to change.",
+            "type": "string"
+          },
+          "svg": {
+            "description": "Generate an SVG instead of a PNG, for icons, logos, and illustrations that need editable vector paths. Pass {} for full color. The result gives the SVG URL and markup, with a PNG preview to inspect. The viewBox is trimmed to the drawing when its background is transparent. Takes 30 seconds to 3 minutes. Cannot be combined with inputImagePaths or animation, so to match an existing icon, describe its style in prompt.",
+            "properties": {
+              "color": {
+                "description": "Repaint a single-color result in this color, such as \"currentColor\" for an icon that follows the surrounding text color, or \"#1f2937\". Omit for full color. The result says when the drawing had more than one color and could not be repainted.",
+                "type": "string"
+              },
+              "previewSizes": {
+                "description": "Pixel sizes the asset will be shown at, e.g. [16, 24]; read them from the destination UI's code. The transcript previews each.",
+                "items": {
+                  "maximum": 512,
+                  "minimum": 8,
+                  "type": "integer"
+                },
+                "maxItems": 8,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "read_web_page": {
+      "source": "amp tools show --json",
+      "description": "Read the contents of a web page at a given URL.\n\nWhen only the url parameter is set, it returns the contents of the webpage converted to Markdown.\n\nWhen an objective is provided, it returns excerpts relevant to that objective. Excerpts are selected by relevance to the objective, not by reasoning: they work well for lookups and summaries, but for verification, error-finding, cross-checking numbers or tables, or auditing a document they can silently omit the passages you need. For those tasks, set `fullContent: true` (or omit `objective`) to read the whole page.\n\nIf the user asks for the latest or recent contents, or the page contains time-sensitive data (scores, prices, leaderboards), pass `forceRefetch: true` to ensure the latest content is fetched.\n\nDo NOT use for access to localhost or any other local or non-Internet-accessible URLs; use `curl` via shell_command instead.\n\n# Examples\n\nSummarize recent changes for a library. Force refresh because freshness is important.\n```json\n{\"url\":\"https://example.com/changelog\",\"objective\":\"I am upgrading from v2 to v3 of this library. Summarize the breaking API changes and migration steps.\",\"searchQueries\":[\"breaking changes\",\"migration guide\"],\"forceRefetch\":true}\n```\n\nVerify numbers in a paper. Full content because excerpts could omit the passages being cross-checked.\n```json\n{\"url\":\"https://example.com/papers/benchmark-study\",\"objective\":\"Cross-check the reported accuracy scores between the abstract and the tables.\",\"fullContent\":true}\n```\n\nExtract all text content from a web page\n```json\n{\"url\":\"https://example.com/docs/getting-started\"}\n```\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the web page to read"
+          },
+          "objective": {
+            "type": "string",
+            "description": "A self-contained, natural-language description of what you are looking for, including the broader task context — not just keywords (e.g. \"I am verifying benchmark scores reported in this paper; find the stated accuracy numbers for each model\" rather than \"accuracy numbers\"). If set, only relevant excerpts will be returned unless fullContent is also set. If not set, the full content of the web page will be returned."
+          },
+          "searchQueries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional 2-3 short keyword queries (3-6 words each) to emphasize specific terms when selecting excerpts. Use together with objective when the objective alone may be ambiguous."
+          },
+          "fullContent": {
+            "type": "boolean",
+            "description": "Return the full page content as Markdown even when an objective is set. Use for verification, cross-checking, or auditing tasks where relevance-ranked excerpts could omit important passages."
+          },
+          "forceRefetch": {
+            "type": "boolean",
+            "description": "Force a live fetch of the URL (default: use a cached version that may be a few days old)"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    "send_thread_message": {
+      "source": "tool_describe(amp.send_thread_message)",
+      "description": "Send a message to another existing Amp thread the current user owns or can contribute to while multiplayer is active. Amp includes an authenticated reply route. Use this instead of invoking the Amp CLI or automating the thread composer. Returns immediately. Ask the target thread to reply when a result is needed. If the target is not found, check the reference or rediscover the thread before sending again; do not guess another ID. If you cannot resolve the target, report the failure. Only a Space can add an existing thread to itself, so to add one, ask the Space with this tool. Threads may have different workspaces and Git checkouts. Messages do not transfer files or commits. Name the repository, distinguish the source thread's local `main` from `origin/main`, and use file-transfer tools for unpushed work.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "description": "Target thread URL or ID, copied exactly from the user or a successful tool result. Do not reconstruct it from memory."
+          },
+          "message": {
+            "type": "string",
+            "description": "The actual message to deliver, never a probe or placeholder. Write it the way the user would, in plain words, with what the recipient needs, such as the result, a decision, a blocker, or a progress update the recipient asked for. When an artifact holds the result, link it and give only its main point and what you need from the recipient. Leave out process narration. Pass an empty string only when prompt alone says everything."
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owner-only. Name of a prompt Amp expands into the message, ahead of message. Null or blank means no prompt. Built-in prompts: ship, update-base, refactor-commits, review. The user may also have saved personal or workspace prompts; load_prompt, when available, lists them, and an unknown name returns the available names. `ship` is the Ship button's text for the target thread's project. Pass a prompt only when the user names it explicitly, such as `ship` when the user says to ship that thread; a request such as \"merge it\" goes in message."
+          },
+          "media_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Images and videos to send with the message: screenshots and recordings in your workspace, as absolute paths or paths relative to the workspace root, such as `.amp/in/artifacts/after.png`, or images attached to this thread, by the path or source_path value of their attached_image tag. Send the screenshots and recordings that show what the message reports. Each one reaches the recipient as an attachment URL it can embed. Videos can be up to 20 MB.",
+            "$comment": "at most 8 items"
+          },
+          "multiplayer_ttl_seconds": {
+            "type": "number",
+            "description": "Owner-only. Start or extend multiplayer on the target orb thread for this many seconds, from 5 minutes through 7 days, before the message is sent. Set when @mentioning a workspace member in an owned thread so they can prompt it; a mention alone does not start multiplayer. A private thread becomes visible to the workspace. Omit for another user’s thread or when no multiplayer change is needed.",
+            "$comment": "300 to 604800"
+          }
+        },
+        "required": [
+          "thread",
+          "message"
+        ]
+      }
+    },
+    "set_thread_status": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "Sets this thread’s status, a short summary of the work you are doing. In this thread, the status is shown in place of your tool calls: the tool calls after it are hidden under it until the next status, so it should summarize them. In the user’s list of threads, the latest status is shown next to the thread’s title, so the user can tell what the thread is doing without opening it. A status does not replace your final response; write that as usual when the turn ends.\n\nCall it together with another tool call, because a call on its own costs a full model request. Set a new status when what you are working on changes: with the first tool call of a turn, with the tool call that starts a different part of the task (another component, another hypothesis, or a phase such as verification), and with the last tool call once the work is done, naming its result. Only when no tool call is left at the end, set the final status on its own, then write your final response.\n\nKeep the current status for steps inside the same piece of work, such as reading another file, rerunning a test, or making a follow-up edit. Also keep it while you commit, rebase, push, or report to another thread: those steps finish the work the status already names, so set the result status with or before them. When a status reminder asks for a new status, set one with your next tool call even inside the same piece of work, naming the part of it you are on now; the people following the work see only your status.\n\nWrite one phrase of at most 7 words, in sentence case with no final period. While working, use the present tense and name what you are looking at or testing. At the end, use the past tense and state what the turn found or changed, not only what you did. For example, while debugging, \"Testing cookie expiry hypothesis\", then \"Traced loop to stale session cookie\"; while answering a question, \"Tracing how subcommands inherit settings\", then \"Explained settings inheritance at creation\". When the turn ends waiting on a person to answer, decide, or review something, make the final status that ask instead of the result, such as \"Keep the legacy export?\" or \"Approve the draft for sending?\", set waiting_on_input so the list shows the thread as needing input until someone replies, and end your final response by asking the same thing, with the question above any suggested replies block. A status that states a result, such as \"Fixed login redirect loop\", never sets waiting_on_input. Name the work, not the git steps that deliver it: \"Fixed login redirect loop\", not \"Committed redirect fix\" or \"Rebasing onto main\". The list already shows whether the thread is working, needs input, or finished, so leave out \"Done:\", \"Working on\", and \"Needs Tim:\"; also leave out commit hashes, test counts, reports to other threads, and waiting for a reply.\n\nExample of a bug fix turn: \"Reproducing login redirect loop\" with the first search, \"Tracing session cookie refresh\" with the first read of the session code, no new status while reading more files and editing, \"Running full test suite\" with the test run, \"Fixed login redirect loop\" with the commit, then the final response to the user.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Plain text, at most 7 words. An empty string clears the status.",
+            "type": "string"
+          },
+          "waiting_on_input": {
+            "description": "True only when this status is the ask the turn ends waiting on: a question for a person to answer, or a decision or review they must make. Omit it otherwise.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "shell_command": {
+      "source": "amp tools show --json",
+      "description": "Runs a shell command and returns its output.\n- Always set the `workdir` param when using the shell_command function. Do not use `cd` unless absolutely necessary. For manual file edits, use your file editing tool instead of Python or JavaScript scripts\n- `workdir` must already exist before the command starts and must remain present for the whole command. Create it in a prior shell_command from an existing parent directory; do not delete it during the command.\n- Do not invoke the Amp CLI or automate the web UI to delegate work, launch another agent, or message or continue an Amp thread. This includes `amp -x`, `amp --execute`, and `amp threads continue`. Use an available subagent or thread tool instead; if none is available, do the work directly. Only use those interfaces for this purpose when the user explicitly requests it. This restriction applies to commands you execute yourself, not commands you show the user to run as part of a documented human approval workflow.\n- When downloading an Amp attachment URL, use `amp files get <attachment-url>` instead of curl or another command.\n- Set `timeout_ms` to kill the command after the given wall-clock duration; omit it to let the command run without a timeout",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Shell command to execute."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Optional working directory to run the command in; defaults to the turn cwd."
+          },
+          "timeout_ms": {
+            "type": "number",
+            "description": "The timeout for the command in milliseconds"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "skill": {
+      "source": "amp tools show --json",
+      "description": "Load a specialized skill when the task matches one of the skills listed in the system prompt.\n\nUse this tool to inject that skill's instructions and bundled resources into the current conversation. A loaded skill may provide:\n- task-specific workflow guidance\n- references to scripts, templates, or files in the skill directory\n- additional builtin or MCP tools that become available after loading\n\nUse this tool when:\n- the user explicitly asks for a skill by name\n- the task clearly matches a skill description from the system prompt\n\nYou usually only need to load a skill once per context window. After it is loaded, continue following its instructions instead of reloading it.\n\nParameters:\n- name: The name of the skill to load (must match one of the skills listed below)\n\nExample: To use the web-browser skill for interacting with web pages, call this tool with name: \"web-browser\"",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the skill to load"
+          },
+          "arguments": {
+            "type": "string",
+            "description": "Optional arguments to pass to the skill"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "subagent_stop": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "Stops one sub-agent that runs in the background, started by a Task call with `mode: \"async\"`, and leaves other sub-agents running. Use it when that sub-agent's work is no longer needed, for example because the user changed direction. A stopped sub-agent sends no result message, drops tasks still waiting for it, and keeps changes it already made. Stopping one that already ended changes nothing and reports how it ended. A stopped sub-agent can still be continued with Task and its `id`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The sub-agent's ID, the same one Task takes as `id`, such as \"TU-034j3ymXclmzI2xmsCpSDo\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "view_media": {
+      "source": "self-description by a default-mode or plugin agent that has the tool, 2026-12-12",
+      "description": "View or analyze a media file.\n\nUse this when you need to inspect an image, PDF, audio file, or video. The path may be an absolute local path, an Amp attachment URL (image, PDF, audio, video, or text file), a temporary URL from thread_file_url, or a public HTTP(S) URL.\n\nFor a text attachment of up to 256 KB, such as a pasted text or log file, this tool returns its contents.\n\nWhen no objective is provided for a PNG/JPEG/GIF/WebP image, this tool returns the image as visual input so you can inspect it directly. When objective is provided, or when viewing a PDF, audio file, or video, use it when you want a textual description or answer about the media; in this mode the tool returns text only and does not return an image block.\n",
+      "inputSchema": {
+        "properties": {
+          "objective": {
+            "description": "Optional objective to answer about the media. If provided, the tool returns a text-only answer instead of returning an image block. When verifying a change, state the expected result so the answer includes a clear verdict (for example \"verify the header shows the new title 'Reports'\").",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to a local media file, an Amp image attachment URL supplied in the conversation, a temporary image URL from thread_file_url, or a public HTTP(S) media URL.",
+            "type": "string"
+          },
+          "resolution": {
+            "description": "Optional image resolution preference. Use high to scale large raster images down when image compression support is available, or original to preserve the original image data.",
+            "enum": [
+              "high",
+              "original"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      }
+    },
+    "web_search": {
+      "source": "amp tools show --json",
+      "description": "Search the web for information relevant to a research objective.\n\nUse when the task depends on up-to-date or precise external information that is unavailable in the provided context, local workspace, or repository sources. Do not use it for general background, definitions, examples, incidental terms, or to reinforce an answer already supported by available evidence.\n\nFor related query variants, make one call and put 2-3 short queries in `search_queries`. Do not issue parallel calls that rephrase or broaden the same objective. Inspect the results before making a follow-up call; a follow-up must target a specific unresolved fact. Parallel calls are only appropriate for multiple independent external questions that are each necessary to the task.\n\nUse `read_web_page` to fetch full content from a specific URL.\n\n# Examples\n\nGet API documentation for a specific provider\n```json\n{\"objective\":\"I want to know the request fields for the Stripe billing create customer API. Prefer Stripe's docs site.\"}\n```\n\nSee usage documentation for newly released library features\n```json\n{\"objective\":\"I want to know how to use SvelteKit remote functions, which is a new feature shipped in the last month.\",\"search_queries\":[\"sveltekit\",\"remote function\"]}\n```\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "objective": {
+            "type": "string",
+            "description": "A natural-language description of the broader task or research goal, including any source or freshness guidance"
+          },
+          "search_queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional 2-3 short keyword queries to prioritize related terms within this single search call"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "The maximum number of results to return (default: 5)"
+          }
+        },
+        "required": [
+          "objective"
+        ]
+      }
+    }
+  }
+}

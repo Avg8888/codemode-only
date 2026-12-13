@@ -1,0 +1,11 @@
+{
+  "why": "ws_wait_threads keeps waiting on a thread that asks its owner a question.",
+  "file": "index.ts",
+  "find": "Boolean(s.awaitingUserInput) || ",
+  "replace": "",
+  "tests": "properties.test.ts",
+  "fails": [
+    "ws_wait_threads: a thread is settled exactly when"
+  ],
+  "symptom": "settled-rule"
+}

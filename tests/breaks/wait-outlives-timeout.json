@@ -1,0 +1,11 @@
+{
+  "why": "A turn that goes idle after a tool call is waited on ten times longer than timeout_seconds.",
+  "file": "index.ts",
+  "find": "const deadline = Date.now() + timeoutMs\n\t\t\t\tconst cancel",
+  "replace": "const deadline = Date.now() + 10 * timeoutMs\n\t\t\t\tconst cancel",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "completion: after an approval pause"
+  ],
+  "symptom": "wait-outlived-its-timeout"
+}

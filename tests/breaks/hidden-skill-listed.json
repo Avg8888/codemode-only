@@ -1,0 +1,10 @@
+{
+  "why": "build-skills-list ignores disable-model-invocation: true.",
+  "file": "build-skills-list",
+  "find": "if meta.get(\"disable-model-invocation\") is True:",
+  "replace": "if False:",
+  "tests": "unit.test.ts",
+  "fails": [
+    "skills script: lists unflagged skills"
+  ]
+}

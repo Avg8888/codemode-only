@@ -1,0 +1,10 @@
+{
+  "why": "A stopped turn's partial text comes back as the answer.",
+  "file": "index.ts",
+  "find": "if (reply.stopReason === 'cancelled') throw",
+  "replace": "if (false) throw",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "completion: after an approval pause"
+  ]
+}

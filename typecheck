@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Type-checks the codemode-only plugin and its tests (tests/*.ts) with tsc --strict against the latest @ampcode/plugin types
+# (TDD D10). The plugin only imports types, and Amp's runtime supplies the API, so no version is pinned and nothing
+# is installed in the repository: the types, TypeScript and @types/node go into a temporary directory.
+#
+# Fails only on errors in our files; errors inside @ampcode/plugin's own index.d.ts, such as its Symbol.observable
+# error, don't count.
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+(
+  cd "$TMP"
+  npm pack @ampcode/plugin --silent > /dev/null
+  tar xzf ampcode-plugin-*.tgz
+  npm install --silent --no-save --no-package-lock typescript @types/node > /dev/null
+)
+
+cat > "$TMP/tsconfig.json" <<JSON
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "typeRoots": ["$TMP/node_modules/@types"],
+    "paths": { "@ampcode/plugin": ["$TMP/package/index.d.ts"] }
+  },
+  "include": ["$DIR/index.ts", "$DIR/tests/*.ts"]
+}
+JSON
+
+echo "@ampcode/plugin $(node -p "require('$TMP/package/package.json').version"), $("$TMP/node_modules/.bin/tsc" --version)"
+status=0
+"$TMP/node_modules/.bin/tsc" -p "$TMP/tsconfig.json" --pretty false > "$TMP/tsc.log" || status=$?
+# tsc prints each error as "<file>(line,col): error ...", with continuation lines indented.
+# tsc names files relative to the working directory, so match the library's file by its tail.
+ours="$(grep -E '^[^ ].*: error TS' "$TMP/tsc.log" | grep -v "package/index\.d\.ts(" || true)"
+if [ -n "$ours" ]; then
+  cat "$TMP/tsc.log"
+  exit 1
+fi
+if [ "$status" -ne 0 ] && ! grep -qE ': error TS' "$TMP/tsc.log"; then
+  cat "$TMP/tsc.log"
+  exit "$status"
+fi
+echo "typecheck: no errors in codemode-only"

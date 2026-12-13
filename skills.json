@@ -1,0 +1,10 @@
+[
+  {
+    "name": "typesafe-ai",
+    "description": "TypeSafe's guide to System One decision models such as Jev: designing state and typed questions (choice, noul, score), composing requests, and reading calibrated probabilities. Load it once per thread, before the first decision-model call in that thread, such as Amp's plugins.decide, amp.ai.decide/choice/noul/score, or any code that calls TypeSafe; do not reload it for later calls in the same thread. Also use when building, reviewing, or debugging code that calls TypeSafe, or when replacing an LLM prompt-and-parse step, keyword matching, or a brittle heuristic with a typed question."
+  },
+  {
+    "name": "writing-for-agents",
+    "description": "Write or revise agent-consumed instructions, including skills, AGENTS.md, CLAUDE.md, and documents reached through their pointers."
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "why": "A wrapper forwards only the inputs its saved schema lists, so inputs Amp added later are lost.",
+  "file": "index.ts",
+  "find": "execute: async (input, ctx) => json(await ctx.tools.call(w.target, input)),",
+  "replace": "execute: async (input, ctx) => json(await ctx.tools.call(w.target, Object.fromEntries(Object.entries(input).filter(([key]) => key in (saved.inputSchema.properties ?? {}))))),",
+  "tests": "unit.test.ts",
+  "fails": [
+    "forwarding: a wrapper calls its built-in with the input unchanged"
+  ]
+}

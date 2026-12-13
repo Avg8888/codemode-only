@@ -1,0 +1,10 @@
+{
+  "why": "Wrapper schemas reject inputs they don't list.",
+  "file": "index.ts",
+  "find": "({ ...saved, additionalProperties: true })",
+  "replace": "({ ...saved, additionalProperties: false })",
+  "tests": "unit.test.ts",
+  "fails": [
+    "schemas: each wrapper has the saved properties"
+  ]
+}

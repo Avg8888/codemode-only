@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Writes skills.json, the skills list the codemode-only modes show (PRD D11): every global-skills/<name>/SKILL.md
+# without disable-model-invocation: true, as [{ name, description }] sorted by name. scripts/sync runs it after
+# rebuilding global-skills/, and manage-skills runs it before publishing.
+#
+# Prints "changed" or "unchanged". Fails without writing when a skill has no name or description.
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$DIR/../../.." && pwd)"
+
+# Frontmatter is YAML, so this needs PyYAML, as scripts/sync does; uv provides it when python3 lacks it.
+if ! python3 -c 'import yaml' > /dev/null 2>&1; then
+  if ! command -v uv > /dev/null 2>&1; then
+    echo "build-skills-list needs PyYAML, or uv to provide it." >&2
+    exit 1
+  fi
+  exec uv run --quiet --no-project --with "PyYAML==6.0.3" bash "${BASH_SOURCE[0]}" "$@"
+fi
+
+python3 - "$ROOT/global-skills" "$DIR/skills.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+skills_dir, out = Path(sys.argv[1]), Path(sys.argv[2])
+listed, problems = [], []
+for skill_file in sorted(skills_dir.glob("*/SKILL.md")):
+    text = skill_file.read_text(encoding="utf-8")
+    end = text.find("\n---", 4) if text.startswith("---\n") else -1
+    meta = yaml.safe_load(text[4:end]) if end != -1 else None
+    if not isinstance(meta, dict):
+        problems.append(f"{skill_file}: no YAML frontmatter")
+        continue
+    if meta.get("disable-model-invocation") is True:
+        continue
+    name, description = meta.get("name"), meta.get("description")
+    if not isinstance(name, str) or not name.strip():
+        problems.append(f"{skill_file}: no name")
+    if not isinstance(description, str) or not description.strip():
+        problems.append(f"{skill_file}: no description")
+    if not problems:
+        listed.append({"name": name.strip(), "description": " ".join(description.split())})
+
+if problems:
+    sys.exit("build-skills-list wrote nothing:\n" + "\n".join(problems))
+listed.sort(key=lambda skill: skill["name"])
+content = json.dumps(listed, indent=2, ensure_ascii=False) + "\n"
+if out.exists() and out.read_text(encoding="utf-8") == content:
+    print("unchanged")
+else:
+    out.write_text(content, encoding="utf-8")
+    print("changed")
+PY

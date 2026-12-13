@@ -1,0 +1,12 @@
+{
+  "why": "A helper's caller is never checked, so any thread can wait for, continue or stop it.",
+  "file": "index.ts",
+  "find": "if (parents[id] !== ctx.thread.id) throw",
+  "replace": "if (false) throw",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "ownership: B cannot wait for, continue or stop A's helper",
+    "generated sequences keep every helper"
+  ],
+  "symptom": "foreign-helper-not-refused"
+}

@@ -1,0 +1,10 @@
+{
+  "why": "Waiting on an idle helper waits for a turn that never comes, instead of returning its finished answer.",
+  "file": "index.ts",
+  "find": "const idle = !prompt && (await helper.state.get()) === 'idle'",
+  "replace": "const idle = false",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "completion: a turn that finished before the caller waits"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "why": "The turn's end is read from the state each second instead of the transcript, so a prompt right after the turn ends replaces its answer.",
+  "file": "index.ts",
+  "find": "(await messagesAfter(thread, anchor))",
+  "replace": "((await thread.state.get()) === 'idle' ? await thread.messages({ from: 'end', limit: 1 }) : [])",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "generated sequences keep every helper"
+  ]
+}

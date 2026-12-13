@@ -1,0 +1,12 @@
+{
+  "why": "A reply that calls a tool counts as the helper's answer.",
+  "file": "index.ts",
+  "find": "while (!reply || callsTool(reply)) {",
+  "replace": "while (!reply) {",
+  "tests": "helpers.test.ts",
+  "fails": [
+    "completion: a continued turn returns NEW once",
+    "generated sequences keep every helper"
+  ],
+  "symptom": "answer-before-turn-ended"
+}

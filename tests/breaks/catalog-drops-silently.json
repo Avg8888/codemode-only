@@ -1,0 +1,11 @@
+{
+  "why": "Tools over the catalog budget vanish without being named.",
+  "file": "index.ts",
+  "find": "...(dropped.length ? [`Tools scripts can call: ${dropped.join(', ')}`] : []),",
+  "replace": "",
+  "tests": "properties.test.ts",
+  "fails": [
+    "catalog: every tool is listed or named"
+  ],
+  "symptom": "listed-or-named-once"
+}

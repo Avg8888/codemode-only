@@ -1,0 +1,10 @@
+{
+  "why": "decide sends 21 questions to the model.",
+  "file": "index.ts",
+  "find": "count > DECIDE.maxQuestions)",
+  "replace": "count > DECIDE.maxQuestions + 1)",
+  "tests": "unit.test.ts",
+  "fails": [
+    "decide: names the limit"
+  ]
+}
